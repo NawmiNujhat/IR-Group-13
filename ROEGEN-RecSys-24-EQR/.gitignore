@@ -8,4 +8,5 @@ PyTravel
 EQR
 embeddings
 embeddings_hotel
+.venv
 embeddings_restaurant
