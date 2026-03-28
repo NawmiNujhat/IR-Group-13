@@ -1,27 +1,43 @@
-from src.Retriever.denseRetriever import *
-from src.Retriever.sparseRetriever import *
-
-from src.Embedder.GPTEmbedder import *
-from src.Embedder.STEmbedder import *
+from src.Retriever.sparseRetriever import BM25Retriever
 
 import argparse, os
 API_KEY = os.getenv("OPENAI_API_KEY")
 
 TYPE = {"gpt", "st"}
+RETRIEVER_TYPES = {"dense", "sparse", "bm25", "hybrid"}
 
 def main(args):
-    # Select the model to use
-    model_name = args.emb_type
-    if model_name == "gpt":
-        model = GPTEmbedder(api_key=API_KEY)
-    elif model_name == "st":
-        if not args.emb_name:
-            raise ValueError("Please specify the name of the sentence-transformers model to use.")
+    retriever_type = args.retriever_type.lower()
+    model = None
+    DenseRetriever = None
+    HybridRetriever = None
 
-        try:
-            model = STEmbedder(model_name=args.emb_name)
-        except Exception as e:
-            print("Error loading sentence-transformers model: ", e)
+    # Dense and hybrid retrieval require an embedder model; sparse BM25 does not.
+    if retriever_type in {"dense", "hybrid"}:
+        from src.Retriever.denseRetriever import DenseRetriever
+        from src.Retriever.hybridRetriever import HybridRetriever
+
+        model_name = args.emb_type
+        if model_name == "gpt":
+            from src.Embedder.GPTEmbedder import GPTEmbedder
+            model = GPTEmbedder(api_key=API_KEY)
+        elif model_name == "st":
+            if not args.emb_name:
+                raise ValueError("Please specify the name of the sentence-transformers model to use.")
+
+            try:
+                from src.Embedder.STEmbedder import STEmbedder
+                model = STEmbedder(model_name=args.emb_name)
+            except ModuleNotFoundError as e:
+                if getattr(e, "name", None) == "torch":
+                    raise ModuleNotFoundError(
+                        "torch is required for --emb_type st. Install it in your active environment, "
+                        "or switch to --emb_type gpt."
+                    ) from e
+                raise
+            except Exception as e:
+                print("Error loading sentence-transformers model: ", e)
+                raise
     
     query_path = args.query_path
     embedding_dir = args.embedding_dir
@@ -31,7 +47,9 @@ def main(args):
 
     os.makedirs(output_dir, exist_ok=True)
 
-    if embedding_dir is not None:
+    if retriever_type in {"dense", "hybrid"}:
+        if embedding_dir is None:
+            raise ValueError("--embedding_dir is required for dense and hybrid retrieval.")
         if not os.path.exists(embedding_dir):
             raise ValueError(f"Invalid directory path for destination embeddings: {embedding_dir}")
     
@@ -39,21 +57,35 @@ def main(args):
         if not os.path.exists(chunks_dir):
             raise ValueError(f"Invalid directory path for destination chunks: {chunks_dir}")
     
-    if args.retriever_type == "dense":
+    if retriever_type == "dense":
         retriever = DenseRetriever(model=model, query_path=query_path, chunks_dir=chunks_dir, embedding_dir=embedding_dir, output_dir=output_dir, num_chunks=num_chunks)
         retriever.run_retrieval()
-    elif args.retriever_type == "BM25":
+    elif retriever_type == "hybrid":
+        retriever = HybridRetriever(
+            model=model,
+            query_path=query_path,
+            chunks_dir=chunks_dir,
+            embedding_dir=embedding_dir,
+            output_dir=output_dir,
+            num_chunks=num_chunks,
+            alpha=args.alpha,
+        )
+        retriever.run_retrieval()
+    elif retriever_type in {"bm25", "sparse"}:
         retriever = BM25Retriever(query_path=query_path, chunks_dir=chunks_dir, output_dir=output_dir, num_chunks=num_chunks)
         retriever.run_retrieval()
+    else:
+        raise ValueError("Invalid retriever type. Available options: {}".format(", ".join(sorted(RETRIEVER_TYPES))))
     
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Execute the dense retrieval process using specified parameters.")
     
     parser.add_argument(
-        "--query_path", 
-        required=True, 
-        default="output/processed_query_elaborate.pkl", 
+        "--query_path", "--q",
+        dest="query_path",
+        required=True,
+        default="output/processed_query_elaborate.pkl",
         help="Path to the input file containing queries. The file should be in either text or pickle format."
     )
     
@@ -70,8 +102,17 @@ if __name__ == "__main__":
     
     parser.add_argument(
         "--retriever_type", 
+        type=str,
+        choices=sorted(RETRIEVER_TYPES),
         default="dense", 
-        help="Type of retrieval to perform. Options include 'dense' for dense retrieval and 'sparse' for sparse retrieval."
+        help="Type of retrieval to perform. Options include 'dense', 'sparse', 'bm25' (alias for sparse), and 'hybrid'."
+    )
+
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        default=0.5,
+        help="Hybrid fusion weight in [0,1]. Score = alpha*dense + (1-alpha)*sparse. Used only for --retriever_type hybrid."
     )
     
     parser.add_argument(

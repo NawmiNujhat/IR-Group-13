@@ -1,15 +1,17 @@
 import os, pickle, json, abc
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 import numpy as np
 from tqdm import tqdm
 from src.Entity.query import AbstractQuery
-from src.Embedder.LMEmbedder import LMEmbedder
+
+if TYPE_CHECKING:
+    from src.Embedder.LMEmbedder import LMEmbedder
 
 class AbstractRetriever(abc.ABC):
     """
     Abstract base dense retriever class.
     """
-    def __init__(self, query_path: str, output_dir: str, chunks_dir: str, model: Optional[LMEmbedder] = None, num_chunks: int = 10):
+    def __init__(self, query_path: str, output_dir: str, chunks_dir: str, model: Optional["LMEmbedder"] = None, num_chunks: int = 10):
         self.model = model
         self.query_path = query_path
         self.output_dir = output_dir
