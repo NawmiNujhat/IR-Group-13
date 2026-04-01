@@ -1,0 +1,17 @@
+.git
+.gitignore
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+.vscode/
+output/
+output_hotel/
+output_restaurant/
+embeddings/
+embeddings_hotel/
+embeddings_restaurant/
+PyTravel/
+EQR/

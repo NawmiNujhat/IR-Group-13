@@ -1,4 +1,5 @@
-from src.Retriever.denseRetriever import *
+import numpy as np
+from src.Retriever.abstractRetriever import AbstractRetriever
 from rank_bm25 import BM25Okapi
 from src.Entity.query import AbstractQuery
 
@@ -13,7 +14,7 @@ class BM25Retriever(SparseRetriever):
     """
     Concrete SparseRetriever class.
     """
-    def retrieval_for_dest(self, query: AbstractQuery, dest_chunks: list[str]) -> dict[str, tuple[float, list[str]]]:
+    def retrieval_for_dest(self, query: AbstractQuery, dest_chunks: list[str]) -> tuple[float, list[str]]:
         corpus = dest_chunks
         tokenized_corpus = [doc.split(" ") for doc in corpus]
         num_chunks = self.num_chunks
