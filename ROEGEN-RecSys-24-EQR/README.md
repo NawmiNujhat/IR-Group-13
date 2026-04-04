@@ -151,6 +151,12 @@ Available environment variables:
 - `EMB_NAME` (default: `all-MiniLM-L6-v2`)
 - `ALPHA` (hybrid only, default: `0.6`)
 
+## Experiment Outputs
+Large experiment artifacts are shared via external storage:
+
+- Output folder (SharePoint):
+  https://tud365-my.sharepoint.com/:f:/g/personal/emasujster_tudelft_nl/IgDWHoG-qPiiSLhZj9yS_EpGAa4-0IfyVnNnhBd5xit4W4U?e=bBtgMf
+
 ## Citation
 ```
 @article{wen2024elaborative,
