@@ -59,15 +59,21 @@ class HybridRetriever(AbstractRetriever):
             return np.zeros_like(scores)
         return (scores - min_s) / (max_s - min_s)
 
-    def retrieval_for_dest(self, query: AbstractQuery, dest_emb: np.ndarray, dest_chunks: list[str]) -> tuple[float, list[str]]:
+    def retrieval_for_dest(self, query: AbstractQuery | dict, dest_emb: np.ndarray, dest_chunks: list[str]) -> tuple[float, list[str]]:
+        if isinstance(query, dict):
+            query_text = query["text"]
+            query_emb = query["emb"]
+        else:
+            query_text = query.get_reformulation()
+            query_emb = self.model.encode(query_text)
+
         # Dense signal
-        query_emb = self.model.encode(query.get_reformulation())
         dense_scores = cosine_similarity(dest_emb, query_emb).flatten()
 
         # Sparse BM25 signal
         tokenized_corpus = [doc.split(" ") for doc in dest_chunks]
         bm25 = BM25Okapi(tokenized_corpus)
-        sparse_scores = bm25.get_scores(query.get_reformulation().split(" "))
+        sparse_scores = bm25.get_scores(query_text.split(" "))
 
         # Score fusion
         dense_norm = self._minmax_normalize(dense_scores)

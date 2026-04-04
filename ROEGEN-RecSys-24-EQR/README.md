@@ -6,9 +6,10 @@ This repository provides the code and data accompanying our paper titled **"Elab
 Our paper has been accepted to **The 1st Workshop on Risks, Opportunities, and Evaluation of Generative Models in Recommender Systems (ROEGEN@RecSys 2024)**. You can read the paper on [arXiv](https://arxiv.org/abs/2410.01598).
 
 ## Dataset and Ground Truth
-We introduce the **TravelDest dataset**, curated specifically to support our study. It is located in the `data/` directory, which contains:
-- **`data/ground_truth`**: A JSON file with the ground truth answers for each query listed in `data/general_queries.txt`.
-- **`data/wikivoyage_data_clean`**: Cleaned metadata files sourced from Wikivoyage for reference and further analysis.
+We introduce the **TravelDest dataset**, curated specifically to support our study. It is located in `data/Traveldest/`, which contains:
+- `queries.txt`: Query set used for query reformulation and retrieval.
+- `ground_truth/gt_cities.json`: Ground-truth relevance labels for `cities`.
+- `corpus/cities/`: Destination text corpus (one file per city).
 
 ## Setup
 To get started, follow these steps:
@@ -54,13 +55,13 @@ If you want a reproducible environment without local dependency issues, use Dock
 ```bash
 docker compose run --rm eqr python -m src.Retriever.retrieverRunner \
   --retriever_type hybrid \
-  --query_path output/TripAdvisor_Hotel/q2e/chicago/processed_query_q2e.pkl \
-  --chunks_dir data/TripAdvisor_Hotel/embeddings/chicago/chunks/section \
-  --embedding_dir data/TripAdvisor_Hotel/embeddings/chicago/section \
+  --query_path output/Traveldest/hybrid/eqr_12/cities/processed_query_eqr_12.pkl \
+  --chunks_dir data/Traveldest/embeddings/cities/chunks/section \
+  --embedding_dir data/Traveldest/embeddings/cities/section \
   --emb_type st \
   --emb_name all-MiniLM-L6-v2 \
   --alpha 0.6 \
-  --output_dir output/TripAdvisor_Hotel/hybrid/q2e/chicago_30 \
+  --output_dir output/Traveldest/hybrid/eqr_12/cities_30 \
   --num_chunks 30
 ```
 
@@ -68,9 +69,9 @@ docker compose run --rm eqr python -m src.Retriever.retrieverRunner \
 ```bash
 docker compose run --rm eqr python -m src.Evaluator.evaluatorRunner \
   -e ndcg -k 10 \
-  -j output/TripAdvisor_Hotel/hybrid/q2e/chicago_30/ranked_list.json \
-  -g data/TripAdvisor_Hotel/ground_truth/gt_chicago.json \
-  -o output/TripAdvisor_Hotel/hybrid/q2e/chicago_30/results_q2e/ndcg_at10.json
+  -j output/Traveldest/hybrid/eqr_12/cities_30/ranked_list.json \
+  -g data/Traveldest/ground_truth/gt_cities.json \
+  -o output/Traveldest/hybrid/eqr_12/cities_30/results_eqr_12/ndcg_at10.json
 ```
 
 Notes:
@@ -80,7 +81,7 @@ Notes:
 This README is the source of truth for Docker usage in this project.
 
 ## Running the Project
-Execute the main script using the command below. The script processes `data/general_queries.txt` and saves the results in the `output` directory:
+Execute the main script using the command below. By default it runs the configured experiment pipeline and saves outputs in the `output` directory:
 ```bash
 bash run.sh
 ```
@@ -110,7 +111,13 @@ Current NDCG is `ndcg@k` with binary relevance (relevant = 1, non-relevant = 0) 
 Override defaults without editing scripts:
 
 ```bash
-DOMAIN=TripAdvisor_Hotel CITY=chicago MODES="none q2e q2d eqr_5" RETRIEVAL_KS="10 30" bash scripts/experiment_hybrid.sh
+DOMAIN=Traveldest CITY=cities MODES="none gqr q2e q2d eqr_12" RETRIEVAL_KS="10 30" bash scripts/experiment_hybrid.sh
+```
+
+Paper-aligned minimal run (EQR only, top-10/top-30, proposal metrics):
+
+```bash
+DOMAIN=Traveldest CITY=cities MODES="eqr_12" RETRIEVAL_KS="10 30" EVAL_KS="10 30" EVALUATORS="precision recall map ndcg" bash scripts/experiment_dense.sh
 ```
 
 You can also select the query-reformulation LLM backend:
@@ -132,14 +139,14 @@ QUERY_LLM_PROVIDER=qwen7b QUERY_LLM_MODEL=qwen-7b bash scripts/experiment_dense.
 
 Available environment variables:
 - `PYTHON_BIN` (default: `python`)
-- `DOMAIN` (default: `TripAdvisor_Hotel`)
-- `CITY` (default: `chicago`)
-- `MODES` (default: `none q2e q2d eqr_5`)
+- `DOMAIN` (default: `Traveldest` in Docker launcher scripts)
+- `CITY` (default: `cities` in Docker launcher scripts)
+- `MODES` (default: `none gqr q2e q2d eqr_12`)
 - `QUERY_LLM_PROVIDER` (default: `gpt`, options: `gpt`, `qwen7b`)
 - `QUERY_LLM_MODEL` (default: `gpt-4o-2024-08-06`)
 - `RETRIEVAL_KS` (default: `10 30`)
 - `EVAL_KS` (default: `10 30 50 100`)
-- `EVALUATORS` (default: `rprecision recall map ndcg`)
+- `EVALUATORS` (default: `precision rprecision recall map ndcg`)
 - `EMB_TYPE` (default: `st`)
 - `EMB_NAME` (default: `all-MiniLM-L6-v2`)
 - `ALPHA` (hybrid only, default: `0.6`)

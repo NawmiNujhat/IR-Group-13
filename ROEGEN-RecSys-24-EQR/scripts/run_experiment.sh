@@ -2,10 +2,10 @@
 set -euo pipefail
 
 PYTHON_BIN="${PYTHON_BIN:-python}"
-DOMAIN="${DOMAIN:-TripAdvisor_Hotel}"
-CITY="${CITY:-chicago}"
+DOMAIN="${DOMAIN:-Traveldest}"
+CITY="${CITY:-cities}"
 
-MODES="${MODES:-none q2e q2d eqr_5}"
+MODES="${MODES:-none gqr q2e q2d eqr_12}"
 RETRIEVAL_KS="${RETRIEVAL_KS:-10 30}"
 EVAL_KS="${EVAL_KS:-10 30 50 100}"
 EVALUATORS="${EVALUATORS:-rprecision recall map ndcg}"
@@ -18,10 +18,12 @@ QUERY_LLM_MODEL="${QUERY_LLM_MODEL:-gpt-4o-2024-08-06}"
 EMB_TYPE="${EMB_TYPE:-st}"
 EMB_NAME="${EMB_NAME:-all-MiniLM-L6-v2}"
 ALPHA="${ALPHA:-0.6}"
+AUTO_GENERATE_EMBEDDINGS="${AUTO_GENERATE_EMBEDDINGS:-true}"
 
 data_root_folder="data/${DOMAIN}"
 query_path="${data_root_folder}/queries.txt"
 ground_truth_path="${data_root_folder}/ground_truth/gt_${CITY}.json"
+corpus_dir="${data_root_folder}/corpus/${CITY}"
 chunks_dir="${data_root_folder}/embeddings/${CITY}/chunks/section"
 embedding_dir="${data_root_folder}/embeddings/${CITY}/section"
 
@@ -33,6 +35,31 @@ fi
 if [ ! -f "$ground_truth_path" ]; then
     echo "Ground truth file not found: $ground_truth_path"
     exit 1
+fi
+
+if [ ! -d "$corpus_dir" ]; then
+    echo "Corpus directory not found: $corpus_dir"
+    exit 1
+fi
+
+need_generate=false
+if [ ! -d "$chunks_dir" ]; then
+    need_generate=true
+fi
+
+if [ "$RETRIEVER_TYPE" = "dense" ] || [ "$RETRIEVER_TYPE" = "hybrid" ]; then
+    if [ ! -d "$embedding_dir" ]; then
+        need_generate=true
+    fi
+fi
+
+if [ "$AUTO_GENERATE_EMBEDDINGS" = "true" ] && [ "$need_generate" = "true" ]; then
+    echo "Missing embeddings/chunks detected. Generating embeddings from corpus: $corpus_dir"
+    "$PYTHON_BIN" -m src.Embedder.embedderRunner \
+        --data_path "$corpus_dir" \
+        --output_dir "${data_root_folder}/embeddings/${CITY}" \
+        --emb_type "$EMB_TYPE" \
+        --emb_name "$EMB_NAME"
 fi
 
 if [ ! -d "$chunks_dir" ]; then
@@ -54,6 +81,7 @@ echo "  query_retriever_type: ${QUERY_RETRIEVER_TYPE}"
 echo "  domain/city: ${DOMAIN}/${CITY}"
 echo "  modes: ${MODES}"
 echo "  query llm provider/model: ${QUERY_LLM_PROVIDER}/${QUERY_LLM_MODEL}"
+echo "  auto_generate_embeddings: ${AUTO_GENERATE_EMBEDDINGS}"
 echo "  retrieval top-k values: ${RETRIEVAL_KS}"
 echo "  evaluation metrics: ${EVALUATORS}"
 echo "  evaluation k values (k-based metrics): ${EVAL_KS}"
