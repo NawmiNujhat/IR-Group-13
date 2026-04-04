@@ -3,8 +3,9 @@ from src.Evaluator.PrecisionK import PrecisionK
 from src.Evaluator.RPercision import RPrecision
 from src.Evaluator.RecallK import RecallK
 from src.Evaluator.mAPK import mAPK
+from src.Evaluator.NDCGK import NDCGK
 
-EVALUATOR_TYPES = {"precision", "rprecision", "recall", "map"}
+EVALUATOR_TYPES = {"precision", "rprecision", "recall", "map", "ndcg"}
 
 def main(args):
     output_path = args.output_path
@@ -33,6 +34,13 @@ def main(args):
         )
     elif args.evaluator == "map":
         evaluator = mAPK(
+            ground_truth_path=args.ground_truths,
+            ranked_result_path=args.ranked_result_path,
+            output_path=output_path,
+            k=args.k
+        )
+    elif args.evaluator == "ndcg":
+        evaluator = NDCGK(
             ground_truth_path=args.ground_truths,
             ranked_result_path=args.ranked_result_path,
             output_path=output_path,

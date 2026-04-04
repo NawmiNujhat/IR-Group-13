@@ -1,9 +1,12 @@
 import os, pickle
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
+from typing import TYPE_CHECKING
 from src.Retriever.abstractRetriever import AbstractRetriever
-from src.Embedder.LMEmbedder import LMEmbedder
 from src.Entity.query import *
+
+if TYPE_CHECKING:
+    from src.Embedder.LMEmbedder import LMEmbedder
 
 
 class DenseRetriever(AbstractRetriever):
@@ -11,7 +14,7 @@ class DenseRetriever(AbstractRetriever):
     Concrete DenseRetriever class.
     """
     cls_type = "dense"
-    def __init__(self, model: LMEmbedder, query_path: str, embedding_dir: str, chunks_dir: str, output_dir: str, num_chunks: int = 10):
+    def __init__(self, model: "LMEmbedder", query_path: str, embedding_dir: str, chunks_dir: str, output_dir: str, num_chunks: int = 10):
         super().__init__(model=model, query_path=query_path, output_dir=output_dir, chunks_dir=chunks_dir, num_chunks=num_chunks)
         self.dense_embedding_dir = embedding_dir
     

@@ -1,0 +1,16 @@
+services:
+  eqr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: roegen-eqr:dev
+    container_name: roegen-eqr-dev
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - "D:/TU Delft/Y2/info_ret/Traveldest_output_live:/workspace/output/Traveldest"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    tty: true
+    stdin_open: true
+    command: bash
