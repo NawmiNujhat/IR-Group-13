@@ -50,6 +50,11 @@ This repository contains the code, data, and results for our TU Delft DSAIT4050 
 ```
 
 ---
+## Dataset and Ground Truth
+We introduce the **TravelDest dataset**, curated specifically to support our study. It is located in `data/Traveldest/`, which contains:
+- `queries.txt`: Query set used for query reformulation and retrieval.
+- `ground_truth/gt_cities.json`: Ground-truth relevance labels for `cities`.
+- `corpus/cities/`: Destination text corpus (one file per city).
 
 ## Setup
 
@@ -64,6 +69,25 @@ cp config_template.py config.py
 **Linux / general:**
 ```bash
 pip install -r requirements.txt
+docker compose run --rm eqr python -m src.Retriever.retrieverRunner \
+  --retriever_type hybrid \
+  --query_path output/Traveldest/hybrid/eqr_12/cities/processed_query_eqr_12.pkl \
+  --chunks_dir data/Traveldest/embeddings/cities/chunks/section \
+  --embedding_dir data/Traveldest/embeddings/cities/section \
+  --emb_type st \
+  --emb_name all-MiniLM-L6-v2 \
+  --alpha 0.6 \
+  --output_dir output/Traveldest/hybrid/eqr_12/cities_30 \
+  --num_chunks 30
+```
+
+### Example: Run NDCG Evaluation in Docker
+```bash
+docker compose run --rm eqr python -m src.Evaluator.evaluatorRunner \
+  -e ndcg -k 10 \
+  -j output/Traveldest/hybrid/eqr_12/cities_30/ranked_list.json \
+  -g data/Traveldest/ground_truth/gt_cities.json \
+  -o output/Traveldest/hybrid/eqr_12/cities_30/results_eqr_12/ndcg_at10.json
 ```
 
 **macOS:**
@@ -74,6 +98,8 @@ pip install -r requirements_mac.txt
 ### 3. Qwen3-8B setup (for open-source backend)
 
 Qwen3-8B is served locally via [Ollama](https://ollama.com):
+## Running the Project
+Execute the main script using the command below. By default it runs the configured experiment pipeline and saves outputs in the `output` directory:
 ```bash
 ollama pull qwen3:8b
 ollama serve          # starts on localhost:11434
@@ -149,6 +175,13 @@ docker compose run --rm eqr
 
 # Run a command directly
 docker compose run --rm eqr python -m src.Retriever.retrieverRunner --help
+DOMAIN=Traveldest CITY=cities MODES="none gqr q2e q2d eqr_12" RETRIEVAL_KS="10 30" bash scripts/experiment_hybrid.sh
+```
+
+Paper-aligned minimal run (EQR only, top-10/top-30, proposal metrics):
+
+```bash
+DOMAIN=Traveldest CITY=cities MODES="eqr_12" RETRIEVAL_KS="10 30" EVAL_KS="10 30" EVALUATORS="precision recall map ndcg" bash scripts/experiment_dense.sh
 ```
 
 Qwen3-8B via Ollama inside Docker requires Ollama running on the host — the container connects to `http://host.docker.internal:11434` automatically.
@@ -195,6 +228,25 @@ output/qwen7b_qwen3:8b/Traveldest/dense/eqr_12/cities_10/results_eqr_12/map_at10
 ```
 
 ---
+Available environment variables:
+- `PYTHON_BIN` (default: `python`)
+- `DOMAIN` (default: `Traveldest` in Docker launcher scripts)
+- `CITY` (default: `cities` in Docker launcher scripts)
+- `MODES` (default: `none gqr q2e q2d eqr_12`)
+- `QUERY_LLM_PROVIDER` (default: `gpt`, options: `gpt`, `qwen7b`)
+- `QUERY_LLM_MODEL` (default: `gpt-4o-2024-08-06`)
+- `RETRIEVAL_KS` (default: `10 30`)
+- `EVAL_KS` (default: `10 30 50 100`)
+- `EVALUATORS` (default: `precision rprecision recall map ndcg`)
+- `EMB_TYPE` (default: `st`)
+- `EMB_NAME` (default: `all-MiniLM-L6-v2`)
+- `ALPHA` (hybrid only, default: `0.6`)
+
+## Experiment Outputs
+Large experiment artifacts are shared via external storage:
+
+- Output folder (SharePoint):
+  https://tud365-my.sharepoint.com/:f:/g/personal/emasujster_tudelft_nl/IgDWHoG-qPiiSLhZj9yS_EpGAa4-0IfyVnNnhBd5xit4W4U?e=bBtgMf
 
 ## Citation
 

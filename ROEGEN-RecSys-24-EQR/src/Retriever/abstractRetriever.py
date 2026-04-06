@@ -95,9 +95,19 @@ class AbstractRetriever(abc.ABC):
                 query_results[dest_name] = (avg_score, top_chunks)
 
         else: # dense retrieval
+            query_payload = query
+            if self.model is not None and isinstance(query, AbstractQuery):
+                query_text = query.get_reformulation()
+                if self.cls_type == "dense":
+                    # Encode once per query instead of once per destination.
+                    query_payload = self.model.encode(query_text)
+                elif self.cls_type == "hybrid":
+                    # Hybrid needs both dense embedding and sparse text terms.
+                    query_payload = {"text": query_text, "emb": self.model.encode(query_text)}
+
             # retrieve results for each destination
             for dest_name, dest_emb in tqdm(dests_embs.items(), desc="Processing destinations"):
-                avg_score, top_chunks = self.retrieval_for_dest(query=query, dest_chunks=dests_chunks[dest_name], dest_emb=dest_emb)
+                avg_score, top_chunks = self.retrieval_for_dest(query=query_payload, dest_chunks=dests_chunks[dest_name], dest_emb=dest_emb)
                 query_results[dest_name] = (avg_score, top_chunks)
 
         sorted_query_results = dict(sorted(query_results.items(), key=lambda item: item[1][0], reverse=True))
