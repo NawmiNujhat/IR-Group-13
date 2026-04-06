@@ -10,6 +10,7 @@ services:
       - ./:/workspace
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_HOST=http://host.docker.internal:11434
     tty: true
     stdin_open: true
     command: bash

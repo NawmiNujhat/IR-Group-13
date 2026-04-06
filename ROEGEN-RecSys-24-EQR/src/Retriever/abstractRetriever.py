@@ -70,7 +70,7 @@ class AbstractRetriever(abc.ABC):
             query_str = query.get_description()
             results[query_str] = query_results
 
-        dense_result_path = os.path.join(self.output_dir, "dense_result.json")
+        dense_result_path = os.path.join(self.output_dir, f"{self.cls_type}_result.json")
         ranked_list_path = os.path.join(self.output_dir, "ranked_list.json")
         
         # save dense result

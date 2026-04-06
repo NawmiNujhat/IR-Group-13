@@ -14,6 +14,7 @@ RETRIEVER_TYPE="${RETRIEVER_TYPE:-dense}"
 QUERY_RETRIEVER_TYPE="${QUERY_RETRIEVER_TYPE:-dense}"
 QUERY_LLM_PROVIDER="${QUERY_LLM_PROVIDER:-gpt}"
 QUERY_LLM_MODEL="${QUERY_LLM_MODEL:-gpt-4o-2024-08-06}"
+LLM_TAG="${QUERY_LLM_PROVIDER}_${QUERY_LLM_MODEL//\//_}"
 
 EMB_TYPE="${EMB_TYPE:-st}"
 EMB_NAME="${EMB_NAME:-all-MiniLM-L6-v2}"
@@ -83,7 +84,7 @@ done
 echo "============================================================"
 
 for mode in $MODES; do
-    output_root_folder="output/${DOMAIN}/${RETRIEVER_TYPE}/${mode}/${CITY}"
+    output_root_folder="output/${LLM_TAG}/${DOMAIN}/${RETRIEVER_TYPE}/${mode}/${CITY}"
     output_query_path="${output_root_folder}/processed_query_${mode}.pkl"
 
     echo "Processing queries: mode=${mode}, retriever_type=${QUERY_RETRIEVER_TYPE}"
