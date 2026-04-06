@@ -1,155 +1,213 @@
-# Elaborative Subtopic Query Reformulation for Broad and Indirect Queries in Travel Destination Recommendation
+# Empirical Analysis of EQR Across Retrieval Mechanisms and LLM Scales
 
-This repository provides the code and data accompanying our paper titled **"Elaborative Subtopic Query Reformulation for Broad and Indirect Queries in Travel Destination Recommendation"**.
+This repository contains the code, data, and results for our TU Delft DSAIT4050 Information Retrieval project. We extend the [Elaborative Subtopic Query Reformulation (EQR)](https://arxiv.org/abs/2410.01598) framework by evaluating it across dense, sparse, and hybrid retrieval architectures and comparing GPT-4o against Qwen3-8B as reformulation backends.
 
-## News
-Our paper has been accepted to **The 1st Workshop on Risks, Opportunities, and Evaluation of Generative Models in Recommender Systems (ROEGEN@RecSys 2024)**. You can read the paper on [arXiv](https://arxiv.org/abs/2410.01598).
+**Paper**: *Empirical Analysis of EQR Across Retrieval Mechanisms and LLM Scales* — Group 13, TU Delft 2026
 
-## Dataset and Ground Truth
-We introduce the **TravelDest dataset**, curated specifically to support our study. It is located in the `data/` directory, which contains:
-- **`data/ground_truth`**: A JSON file with the ground truth answers for each query listed in `data/general_queries.txt`.
-- **`data/wikivoyage_data_clean`**: Cleaned metadata files sourced from Wikivoyage for reference and further analysis.
+**Repository**: https://github.com/NawmiNujhat/IR-Group-13
+
+---
+
+## Research Questions
+
+| RQ | Question |
+|---|---|
+| RQ1 | Does retrieval architecture moderate the effectiveness of query reformulation methods? |
+| RQ2 | Does elaborative reformulation (EQR-12) provide stronger improvements than simpler variants? |
+| RQ3 | Can Qwen3-8B replace GPT-4o as the reformulation backend without significant degradation? |
+
+---
+
+## Repository Structure
+
+```
+.
+├── data/                        # Datasets (TravelDest, TripAdvisor_Hotel, Yelp_Restaurant)
+├── src/
+│   ├── Embedder/                # Sentence-transformer embedding
+│   ├── Evaluator/               # MAP, NDCG, Recall, Precision evaluators
+│   ├── LLM/                     # GPT-4o and Qwen3-8B reformulation backends
+│   ├── QueryProcessor/          # QR method runners (none, gqr, q2e, q2d, eqr_12)
+│   └── Retriever/               # Dense, sparse, and hybrid retrievers
+├── scripts/
+│   ├── run_experiment.sh        # Single experiment runner
+│   ├── run_all_experiments.sh   # Runs dense + sparse + hybrid
+│   ├── run_all_datasets.sh      # Runs all datasets
+│   ├── experiment_dense.sh      # Dense-only shortcut
+│   ├── experiment_sparse.sh     # Sparse-only shortcut
+│   ├── experiment_hybrid.sh     # Hybrid-only shortcut
+│   ├── rq1_grouped_bar.py       # Figure: grouped bar chart (RQ1)
+│   ├── rq1_line_plot.py         # Figure: line plot with tables (RQ1)
+│   └── rq2_heatmap.py           # Figure: heatmap (RQ2)
+├── rq3_graph.py                 # Figure: GPT-4o vs Qwen3-8B bar chart (RQ3)
+├── results_only/                # Metric JSON files only (lightweight, for sharing)
+├── figures/                     # Generated figures
+├── docker-compose.yml
+├── Dockerfile
+├── requirements.txt             # Linux/general dependencies
+├── requirements_mac.txt         # macOS dependencies
+└── config_template.py           # API key template
+```
+
+---
 
 ## Setup
-To get started, follow these steps:
-1. **Configure API Key**: Copy the template configuration file and insert your OpenAI API key:
-    ```bash
-    cp config_template.py config.py
-    # Open `config.py` and replace "YOUR_API_KEY" with your actual API key.
-    ```
-2. **Environment Setup**: Install the required Python packages:
-    ```bash
-    pip install -r requirements.txt
-    ```
 
-## Docker Setup (Recommended)
-If you want a reproducible environment without local dependency issues, use Docker.
-
-1. **Set your OpenAI key in the shell (optional, only needed for GPT-based query reformulation):**
-  ```bash
-  export OPENAI_API_KEY="your_key_here"
-  ```
-  On Windows PowerShell:
-  ```powershell
-  $env:OPENAI_API_KEY="your_key_here"
-  ```
-
-2. **Build the image:**
-  ```bash
-  docker compose build
-  ```
-
-3. **Start an interactive container shell:**
-  ```bash
-  docker compose run --rm eqr
-  ```
-
-4. **Run project commands inside the container (examples):**
-  ```bash
-  python -m src.Retriever.retrieverRunner --help
-  python -m src.Evaluator.evaluatorRunner --help
-  ```
-
-### Example: Run Hybrid Retrieval in Docker
+### 1. Configure API key
 ```bash
-docker compose run --rm eqr python -m src.Retriever.retrieverRunner \
-  --retriever_type hybrid \
-  --query_path output/TripAdvisor_Hotel/q2e/chicago/processed_query_q2e.pkl \
-  --chunks_dir data/TripAdvisor_Hotel/embeddings/chicago/chunks/section \
-  --embedding_dir data/TripAdvisor_Hotel/embeddings/chicago/section \
-  --emb_type st \
-  --emb_name all-MiniLM-L6-v2 \
-  --alpha 0.6 \
-  --output_dir output/TripAdvisor_Hotel/hybrid/q2e/chicago_30 \
-  --num_chunks 30
+cp config_template.py config.py
+# Edit config.py and set your OpenAI API key
 ```
 
-### Example: Run NDCG Evaluation in Docker
+### 2. Install dependencies
+
+**Linux / general:**
 ```bash
-docker compose run --rm eqr python -m src.Evaluator.evaluatorRunner \
-  -e ndcg -k 10 \
-  -j output/TripAdvisor_Hotel/hybrid/q2e/chicago_30/ranked_list.json \
-  -g data/TripAdvisor_Hotel/ground_truth/gt_chicago.json \
-  -o output/TripAdvisor_Hotel/hybrid/q2e/chicago_30/results_q2e/ndcg_at10.json
+pip install -r requirements.txt
 ```
 
-Notes:
-- The repository is mounted into the container, so outputs remain on your host machine.
-- `docker compose run --rm eqr ...` is the easiest pattern for one-off commands.
+**macOS:**
+```bash
+pip install -r requirements_mac.txt
+```
 
-This README is the source of truth for Docker usage in this project.
+### 3. Qwen3-8B setup (for open-source backend)
 
-## Running the Project
-Execute the main script using the command below. The script processes `data/general_queries.txt` and saves the results in the `output` directory:
+Qwen3-8B is served locally via [Ollama](https://ollama.com):
+```bash
+ollama pull qwen3:8b
+ollama serve          # starts on localhost:11434
+```
+
+---
+
+## Running Experiments
+
+### Quick start — run all methods and retrievers
 ```bash
 bash run.sh
 ```
 
-### Separate Experiment Scripts
-You can now run each retrieval family separately:
-
+### Run by retriever type
 ```bash
 bash scripts/experiment_dense.sh
 bash scripts/experiment_sparse.sh
 bash scripts/experiment_hybrid.sh
 ```
 
-### Run All Experiments Together
-To execute dense + sparse + hybrid in one shot:
+### Key environment variables
 
+| Variable | Default | Description |
+|---|---|---|
+| `DOMAIN` | `TripAdvisor_Hotel` | Dataset name |
+| `CITY` | `chicago` | City/corpus split |
+| `MODES` | `none q2e q2d eqr_5` | QR methods to run |
+| `RETRIEVER_TYPE` | `dense` | `dense`, `sparse`, or `hybrid` |
+| `QUERY_LLM_PROVIDER` | `gpt` | `gpt` or `qwen7b` |
+| `QUERY_LLM_MODEL` | `gpt-4o-2024-08-06` | Model identifier |
+| `RETRIEVAL_KS` | `10 30` | Top-k cutoffs for retrieval |
+| `EVAL_KS` | `10 30 50 100` | Top-k cutoffs for evaluation |
+| `EVALUATORS` | `rprecision recall map ndcg` | Metrics to compute |
+| `ALPHA` | `0.6` | Hybrid fusion weight (dense contribution) |
+
+### Example: TravelDest with Qwen3-8B, EQR-12, hybrid retrieval
 ```bash
-bash scripts/run_all_experiments.sh
+DOMAIN=Traveldest \
+CITY=cities \
+MODES="none gqr q2e q2d eqr_12" \
+RETRIEVER_TYPE=hybrid \
+QUERY_LLM_PROVIDER=qwen7b \
+QUERY_LLM_MODEL=qwen3:8b \
+ALPHA=0.6 \
+bash scripts/run_experiment.sh
 ```
 
-When a script starts, it prints the metric setup used for that run (including the NDCG variant).
-Current NDCG is `ndcg@k` with binary relevance (relevant = 1, non-relevant = 0) and `log2` discount.
-
-`run.sh` now calls `scripts/run_all_experiments.sh`, so `bash run.sh` remains the default all-in-one entrypoint.
-
-### Optional Configuration via Environment Variables
-Override defaults without editing scripts:
-
+### Example: TravelDest with GPT-4o, EQR-12, dense retrieval
 ```bash
-DOMAIN=TripAdvisor_Hotel CITY=chicago MODES="none q2e q2d eqr_5" RETRIEVAL_KS="10 30" bash scripts/experiment_hybrid.sh
+DOMAIN=Traveldest \
+CITY=cities \
+MODES="eqr_12" \
+RETRIEVER_TYPE=dense \
+QUERY_LLM_PROVIDER=gpt \
+QUERY_LLM_MODEL=gpt-4o-2024-08-06 \
+bash scripts/run_experiment.sh
 ```
 
-You can also select the query-reformulation LLM backend:
+---
 
-### How You Use It Now
-GPT run:
-
-```bash
-QUERY_LLM_PROVIDER=gpt QUERY_LLM_MODEL=gpt-4o-2024-08-06 bash scripts/experiment_dense.sh
-```
-
-Qwen selection path (will currently stop with explicit placeholder message until teammate implements):
+## Docker Setup
 
 ```bash
-QUERY_LLM_PROVIDER=qwen7b QUERY_LLM_MODEL=qwen-7b bash scripts/experiment_dense.sh
+# Set API key (GPT-based runs only)
+export OPENAI_API_KEY="your_key_here"
+
+# Build image
+docker compose build
+
+# Start interactive shell
+docker compose run --rm eqr
+
+# Run a command directly
+docker compose run --rm eqr python -m src.Retriever.retrieverRunner --help
 ```
 
-`qwen7b` is selectable in the pipeline, but its class is currently a placeholder for team implementation.
+Qwen3-8B via Ollama inside Docker requires Ollama running on the host — the container connects to `http://host.docker.internal:11434` automatically.
 
-Available environment variables:
-- `PYTHON_BIN` (default: `python`)
-- `DOMAIN` (default: `TripAdvisor_Hotel`)
-- `CITY` (default: `chicago`)
-- `MODES` (default: `none q2e q2d eqr_5`)
-- `QUERY_LLM_PROVIDER` (default: `gpt`, options: `gpt`, `qwen7b`)
-- `QUERY_LLM_MODEL` (default: `gpt-4o-2024-08-06`)
-- `RETRIEVAL_KS` (default: `10 30`)
-- `EVAL_KS` (default: `10 30 50 100`)
-- `EVALUATORS` (default: `rprecision recall map ndcg`)
-- `EMB_TYPE` (default: `st`)
-- `EMB_NAME` (default: `all-MiniLM-L6-v2`)
-- `ALPHA` (hybrid only, default: `0.6`)
+---
+
+## Generating Figures
+
+Activate your virtual environment first, then:
+
+```bash
+# RQ1: Grouped bar chart (reformulation methods × retriever)
+python scripts/rq1_grouped_bar.py
+
+# RQ1: Line plot with value tables
+python scripts/rq1_line_plot.py
+
+# RQ2: Heatmap (EQR-12 vs simpler methods)
+python scripts/rq2_heatmap.py
+
+# RQ3: GPT-4o vs Qwen3-8B bar chart (requires both output folders)
+python rq3_graph.py \
+  --gpt-root output/qwen7b_qwen3:8b/Traveldest_output_live \
+  --qwen-root output/qwen7b_qwen3:8b/Traveldest \
+  --output figures/rq3_backend_comparison.png
+```
+
+Figures are saved to `figures/`.
+
+---
+
+## Results
+
+Pre-computed metric results (MAP, NDCG, Recall at k=10 and k=30) are available in `results_only/`, mirroring the full `output/` directory structure but containing only the small JSON metric files (no ranked lists or embeddings).
+
+Output path structure:
+```
+output/{llm_tag}/{domain}/{retriever}/{method}/cities_{k}/results_{method}/{metric}_at{k}.json
+```
+
+Example:
+```
+output/qwen7b_qwen3:8b/Traveldest/dense/eqr_12/cities_10/results_eqr_12/map_at10.json
+```
+
+---
 
 ## Citation
-```
-@article{wen2024elaborative,
-  title={Elaborative Subtopic Query Reformulation for Broad and Indirect Queries in Travel Destination Recommendation},
-  author={Wen, Qianfeng and Liu, Yifan and Zhang, Joshua and Saad, George and Korikov, Anton and Sambale, Yury and Sanner, Scott},
-  journal={arXiv preprint arXiv:2410.01598},
-  year={2024}
+
+If you use the original EQR framework or TravelDest dataset, please cite:
+
+```bibtex
+@inproceedings{wen2024elaborative,
+  title     = {Elaborative Subtopic Query Reformulation for Broad and Indirect
+               Queries in Travel Destination Recommendation},
+  author    = {Wen, Qianfeng and Liu, Yifan and Zhang, Joshua and Saad, George
+               and Korikov, Anton and Sambale, Yury and Sanner, Scott},
+  booktitle = {Proceedings of the ROEGEN Workshop at RecSys 2024},
+  year      = {2024},
+  url       = {https://arxiv.org/abs/2410.01598}
 }
 ```
