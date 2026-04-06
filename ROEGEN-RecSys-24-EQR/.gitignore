@@ -10,3 +10,5 @@ embeddings
 embeddings_hotel
 .venv
 embeddings_restaurant
+.DS_Store
+/.DS_Store

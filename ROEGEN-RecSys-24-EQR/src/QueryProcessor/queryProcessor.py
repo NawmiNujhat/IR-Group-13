@@ -1,11 +1,12 @@
 import json, os, pickle
+from concurrent.futures import ThreadPoolExecutor
 from tqdm import tqdm
 from src.LLM.GPTChatCompletion import *
 from src.Entity.query import *
 
 ANSWER_FORMAT = """{{"answer": {answer}}}"""
 
-RETRIEVER_TYPE = {"dense", "sparse"}
+RETRIEVER_TYPE = {"dense", "sparse","hybrid"}
 
 LIST_RESPONSE = {
     "type": "json_schema",
@@ -63,15 +64,23 @@ class QueryProcessor:
         """
         Reformulate the queries.
         """
-        result_queries = []
-        for query in tqdm(self.query_list, desc="Processing queries", unit="query"):
-
+        def process_single(query: str) -> AbstractQuery:
             curr_query = AbstractQuery(description=query)
-            
-            new_desc = self.reformulate_query(query=curr_query)
+            try:
+                new_desc = self.reformulate_query(query=curr_query)
+            except (json.JSONDecodeError, KeyError, TypeError) as e:
+                print(f"Reformulation failed for query '{query}': {e}. Falling back to original query.")
+                new_desc = query
             curr_query.set_reformulation(reformulation=new_desc)
-            
-            result_queries.append(curr_query)
+            return curr_query
+
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            result_queries = list(tqdm(
+                executor.map(process_single, self.query_list),
+                total=len(self.query_list),
+                desc="Processing queries",
+                unit="query",
+            ))
 
         self._save_results(result=result_queries)
         return result_queries
@@ -184,18 +193,27 @@ class Q2E(QueryProcessor):
             {"role": "assistant", "content": answer.format(answer=["farm-to-table restaurants", "seasonal menus", "locally sourced ingredients", "organic dining", "sustainable cuisine", "chef-driven menus", "artisanal food", "slow food movement", "regional specialties", "farmers market restaurants"])},          
             {"role": "user", "content": prompt.format(query=query.get_description())},
         ]
-
+        
         response = self.llm.generate(message, response_format=LIST_RESPONSE)
-        expansion_list = json.loads(response)["answer"]
+        if response is None:
+           raise ValueError("LLM returned no content after retries")
+        parsed = json.loads(response)["answer"]
 
+       # Qwen3 with loose format="json" may return a string instead of a list
+        if isinstance(parsed, list):
+           expansion_list = parsed
+        elif isinstance(parsed, str):
+          # Split comma-separated string into a list as a best-effort fallback
+          expansion_list = [item.strip().strip('"') for item in parsed.split(",") if item.strip()]
+        else:
+          expansion_list = [str(parsed)]
         query_str = query.get_description()
         expansion_list = [query_str] + expansion_list
 
         if self.retriever_type == "sparse":
-            expansions = ' '.join(expansion_list)
-        
-        else: # for dense retriever
-            expansions = '[SEP]'.join(expansion_list)
+           expansions = ' '.join(expansion_list)
+        else:  # dense retriever
+          expansions = '[SEP]'.join(expansion_list)
 
         return expansions
 

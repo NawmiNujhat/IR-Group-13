@@ -7,7 +7,7 @@ from src.QueryProcessor.queryProcessor import *
 from src.LLM.GPTChatCompletion import *
 
 MODE = {"eqr", "gqr", "q2d", "q2e", "none"}
-RETRIEVER_TYPE = {"sparse", "dense"}
+RETRIEVER_TYPE = {"sparse", "dense","hybrid"}
 PASSAGE_TYPE = {"paragraph", "long sentence", "short sentence", "keyword"}
 LLM_PROVIDER = {"gpt", "qwen7b"}
 
@@ -22,7 +22,7 @@ def build_llm(provider: str, model_name: str | None):
     if provider == "qwen7b":
         # Placeholder hook for teammate implementation.
         from src.LLM.QwenChatCompletion import QwenChatCompletion
-        return QwenChatCompletion(model_name=model_name or "qwen-7b")
+        return QwenChatCompletion(model_name=model_name or "qwen3:8b")
 
     raise ValueError("Invalid llm_provider. Available options: {}".format(", ".join(sorted(LLM_PROVIDER))))
 
